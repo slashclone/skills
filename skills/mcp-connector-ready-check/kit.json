@@ -1,0 +1,14 @@
+{
+  "name": "mcp-connector-ready-check",
+  "owner": "slashclone",
+  "version": "0.1.0",
+  "type": "skill",
+  "title": "Check a remote MCP server is ready for ChatGPT and Claude connectors",
+  "description": "For anyone shipping a remote MCP server: checks its public OAuth discovery (protected resource metadata, authorization server metadata, PKCE S256, dynamic client registration, the 401 challenge) against what ChatGPT and Claude custom connectors ask for, and lists each gap with the fix. Reads public endpoints only; never signs in or sends tokens.",
+  "category": "agents",
+  "license": "MIT",
+  "compat": ["claude-code"],
+  "permissions": {
+    "shell": ["node scripts/check-connector.mjs"]
+  }
+}

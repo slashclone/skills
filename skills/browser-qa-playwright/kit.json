@@ -1,0 +1,177 @@
+{
+  "name": "browser-qa-playwright",
+  "owner": "clone-coding",
+  "version": "1.0.1",
+  "type": "skill",
+  "title": "Test your app in a real browser before you ship",
+  "description": "For anyone about to ship a web app: click through every page in a real browser and catch what breaks before your users do. Finds your pages from Next.js, SvelteKit, Nuxt, Astro, or Remix routes and writes a Playwright test that loads each one at desktop and phone sizes, catching crashes, console errors, broken requests, missing titles and alt text, and pages that scroll sideways on a phone, with a screenshot of every page. Then it tests the journeys you name, like sign up or checkout, and writes a QA report.",
+  "category": "testing",
+  "license": "MIT",
+  "compat": [
+    "claude-code"
+  ],
+  "permissions": {
+    "shell": [
+      "node scripts/qa-routes.mjs",
+      "npx playwright test",
+      "npx playwright install chromium",
+      "npx playwright show-report"
+    ],
+    "env": [
+      "QA_BASE_URL"
+    ],
+    "files": {
+      "read": [
+        "./**"
+      ],
+      "write": [
+        "./e2e/**",
+        "./out/**",
+        "./playwright.config.ts"
+      ]
+    }
+  },
+  "tests": {
+    "cases": [
+      {
+        "name": "finds Next.js pages, skips route groups and API routes, and writes a smoke test",
+        "inputs": {
+          "project/app/(marketing)/pricing/page.tsx": "export default function Page() { return <main><h1>Page</h1></main>; }\n",
+          "project/app/api/health/route.ts": "export function GET() { return Response.json({ ok: true }); }\n",
+          "project/app/dashboard/page.tsx": "export default function Page() { return <main><h1>Page</h1></main>; }\n",
+          "project/app/dashboard/settings/page.tsx": "export default function Page() { return <main><h1>Page</h1></main>; }\n",
+          "project/app/page.tsx": "export default function Page() { return <main><h1>Page</h1></main>; }\n",
+          "project/app/projects/[id]/page.tsx": "export default function Page() { return <main><h1>Page</h1></main>; }\n",
+          "project/qa-routes.txt": "/projects/demo-project\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/qa-routes.mjs project --routes project/qa-routes.txt --out out/qa-smoke.spec.ts --json out/qa/routes.json"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/qa/routes.json",
+            "schema": {
+              "type": "object",
+              "required": [
+                "framework",
+                "pages",
+                "routes"
+              ],
+              "properties": {
+                "framework": {
+                  "const": "next-app"
+                },
+                "pages": {
+                  "type": "array",
+                  "minItems": 5,
+                  "maxItems": 5
+                },
+                "routes": {
+                  "const": [
+                    "/",
+                    "/dashboard",
+                    "/dashboard/settings",
+                    "/pricing",
+                    "/projects/demo-project"
+                  ]
+                },
+                "needsSample": {
+                  "const": [
+                    "/projects/[id]"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/qa-smoke.spec.ts",
+            "text": "\"/pricing\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/qa-smoke.spec.ts",
+            "text": "sideways scroll on a phone"
+          },
+          {
+            "type": "file_not_contains",
+            "path": "out/qa-smoke.spec.ts",
+            "text": "/api/health"
+          }
+        ]
+      },
+      {
+        "name": "reads SvelteKit and Remix flat routes",
+        "inputs": {
+          "svelte/src/routes/+page.svelte": "<h1>Home</h1>\n",
+          "svelte/src/routes/about/+page.svelte": "<h1>About</h1>\n",
+          "svelte/src/routes/blog/[slug]/+page.svelte": "<h1>Post</h1>\n",
+          "svelte/src/routes/api/+server.ts": "export function GET() { return new Response('ok'); }\n",
+          "remix/app/routes/_index.tsx": "export default function Index() { return <h1>Home</h1>; }\n",
+          "remix/app/routes/pricing.tsx": "export default function P() { return <h1>Pricing</h1>; }\n",
+          "remix/app/routes/settings.billing.tsx": "export default function B() { return <h1>Billing</h1>; }\n",
+          "remix/app/routes/notes.$noteId.tsx": "export default function N() { return <h1>Note</h1>; }\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/qa-routes.mjs svelte --out out/svelte.spec.ts --json out/svelte.json"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/svelte.json",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "framework": {
+                  "const": "sveltekit"
+                },
+                "routes": {
+                  "const": [
+                    "/",
+                    "/about"
+                  ]
+                },
+                "needsSample": {
+                  "const": [
+                    "/blog/[slug]"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/qa-routes.mjs remix --out out/remix.spec.ts --json out/remix.json"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/remix.json",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "framework": {
+                  "const": "remix"
+                },
+                "routes": {
+                  "const": [
+                    "/",
+                    "/pricing",
+                    "/settings/billing"
+                  ]
+                },
+                "needsSample": {
+                  "const": [
+                    "/notes/[noteId]"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

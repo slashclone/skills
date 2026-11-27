@@ -1,0 +1,152 @@
+{
+  "name": "project-rules-starter",
+  "owner": "clone",
+  "version": "1.0.0",
+  "type": "skill",
+  "title": "Set up a CLAUDE.md so Claude follows your rules",
+  "description": "For anyone starting a project with Claude Code: write a short CLAUDE.md so Claude knows your stack, the exact commands to run and test it, and your rules from day one. A local script reads your config files for the real commands and drafts the file; Claude asks a few questions and shows it before saving. Never reads .env files.",
+  "category": "coding",
+  "license": "MIT",
+  "compat": [
+    "claude-code"
+  ],
+  "permissions": {
+    "shell": [
+      "node scripts/detect-project.mjs"
+    ],
+    "files": {
+      "read": [
+        "./package.json",
+        "./*.lock",
+        "./*.lockb",
+        "./pnpm-lock.yaml",
+        "./package-lock.json",
+        "./tsconfig.json",
+        "./pyproject.toml",
+        "./requirements*.txt",
+        "./go.mod",
+        "./Cargo.toml",
+        "./Gemfile",
+        "./Makefile",
+        "./CLAUDE.md",
+        "./.github/workflows/**",
+        "./examples/**"
+      ],
+      "write": [
+        "./CLAUDE.md",
+        "./out/**"
+      ]
+    }
+  },
+  "tests": {
+    "cases": [
+      {
+        "name": "detects a Next.js project with pnpm and drafts real commands",
+        "inputs": {},
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/detect-project.mjs examples/recipe-app --out out/project-facts.json"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/project-facts.json",
+            "schema": {
+              "type": "object",
+              "required": [
+                "languages",
+                "frameworks",
+                "package_manager",
+                "commands"
+              ],
+              "properties": {
+                "package_manager": {
+                  "const": "pnpm"
+                },
+                "commands": {
+                  "type": "object",
+                  "required": [
+                    "install",
+                    "test",
+                    "lint",
+                    "build"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/project-facts.json",
+            "text": "\"Next.js\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/CLAUDE.draft.md",
+            "text": "- test: `pnpm test`"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/CLAUDE.draft.md",
+            "text": "Settings are listed in `.env.example`."
+          }
+        ]
+      },
+      {
+        "name": "detects a Python project with uv, pytest, and ruff",
+        "inputs": {
+          "py/pyproject.toml": "[project]\nname = \"budget-cli\"\ndependencies = [\"pandas>=2\"]\n\n[dependency-groups]\ndev = [\"pytest>=8\", \"ruff>=0.7\"]\n",
+          "py/uv.lock": "version = 1\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/detect-project.mjs py --out out/py-facts.json"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/py-facts.json",
+            "text": "\"test\": \"uv run pytest\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/py-facts.json",
+            "text": "\"lint\": \"uv run ruff check .\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/py-facts.json",
+            "text": "\"install\": \"uv sync\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/CLAUDE.draft.md",
+            "text": "Python, pandas. Package manager: uv."
+          }
+        ]
+      },
+      {
+        "name": "asks instead of guessing in an empty folder",
+        "inputs": {
+          "empty/README.txt": "new idea\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/detect-project.mjs empty --out out/empty-facts.json"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/CLAUDE.draft.md",
+            "text": "<ask: what will this be built with?>"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/empty-facts.json",
+            "text": "No known project files found"
+          }
+        ]
+      }
+    ]
+  }
+}

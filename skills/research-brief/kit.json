@@ -1,0 +1,118 @@
+{
+  "name": "research-brief",
+  "owner": "clone",
+  "version": "1.0.0",
+  "type": "skill",
+  "title": "Research a question with sources you can check",
+  "description": "For anyone who needs a straight answer to a question: get a one-page brief where every fact cites a source you can open, plus what is still unknown. A local script checks the brief for uncited claims, broken citations, and sources with no link, no date, or an old date before you see it. Searches only with your OK.",
+  "category": "research",
+  "license": "MIT",
+  "compat": [
+    "claude-code"
+  ],
+  "permissions": {
+    "shell": [
+      "node scripts/check-sources.mjs"
+    ],
+    "files": {
+      "read": [
+        "./research/**",
+        "./examples/**"
+      ],
+      "write": [
+        "./research/**",
+        "./out/**"
+      ]
+    }
+  },
+  "tests": {
+    "cases": [
+      {
+        "name": "passes the shipped brief and notes the one old source",
+        "inputs": {},
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/check-sources.mjs examples/heat-pump-brief.md out/source-check.json --today 2026-11-09"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/source-check.json",
+            "schema": {
+              "type": "object",
+              "required": [
+                "verdict",
+                "counts",
+                "uncited_claims",
+                "stale_sources",
+                "sources"
+              ],
+              "properties": {
+                "verdict": {
+                  "const": "ready"
+                },
+                "sources": {
+                  "type": "array",
+                  "minItems": 4
+                }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/source-check.json",
+            "text": "\"date\": \"2023-06-01\""
+          }
+        ]
+      },
+      {
+        "name": "flags an uncited claim, a broken citation, and a source with no link",
+        "inputs": {
+          "research/rent.md": "# Are rents rising faster than wages here?\n\nThe population grew 12% last year [1].\nRents rose faster than wages in 2025.\nNew building permits fell by a third, according to the city [3].\n\n## Sources\n\n1. City population report, 2019. https://city.example.gov/population\n2. A blog post about rents\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/check-sources.mjs research/rent.md out/source-check.json --today 2026-11-09"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/source-check.json",
+            "text": "\"verdict\": \"needs work\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/source-check.json",
+            "text": "Rents rose faster than wages in 2025."
+          },
+          {
+            "type": "file_contains",
+            "path": "out/source-check.json",
+            "text": "\"id\": 3"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/source-check.json",
+            "schema": {
+              "type": "object",
+              "required": [
+                "sources_without_link",
+                "unused_sources"
+              ],
+              "properties": {
+                "sources_without_link": {
+                  "type": "array",
+                  "minItems": 1
+                },
+                "stale_sources": {
+                  "type": "array",
+                  "minItems": 1
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

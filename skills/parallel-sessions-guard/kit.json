@@ -1,0 +1,104 @@
+{
+  "name": "parallel-sessions-guard",
+  "owner": "slashclone",
+  "version": "0.2.0",
+  "type": "skill",
+  "title": "Run parallel Claude Code sessions without merge conflicts",
+  "description": "For teams running several Claude Code sessions in one repository at once: each works in its own worktree, claims files with a draft pull request, and is warned before editing a file another session is changing. Ships a hook that checks open pull requests and other worktrees' unpushed edits, plus leases, stacked pull request steps, and safe stashing. Node only; needs git, and gh for pull requests.",
+  "category": "agents",
+  "license": "MIT",
+  "compat": ["claude-code"],
+  "permissions": {
+    "shell": ["node scripts/overlap-warning.mjs", "node --test scripts/overlap-warning.test.mjs"],
+    "files": {
+      "read": ["**"],
+      "write": ["out/**"]
+    },
+    "env": ["OVERLAP_BASE"]
+  },
+  "tests": {
+    "cases": [
+      {
+        "name": "Another open pull request changing the same file",
+        "inputs": {
+          "work/case.json": "{\"now\":360000000,\"path\":\"src/web/search.tsx\",\"branch\":\"web-nav\",\"prs\":[{\"number\":41,\"title\":\"Search page\",\"headRefName\":\"web-search\",\"author\":\"someone\",\"files\":[\"src/web/search.tsx\",\"docs/plan.md\"]},{\"number\":42,\"title\":\"Some change\",\"headRefName\":\"api-limits\",\"author\":\"someone\",\"files\":[\"src/api/limits.ts\"]}],\"records\":[]}\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/overlap-warning.mjs --check work/case.json --report out/report.json"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/report.json",
+            "text": "#41 (web-search): Search page"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/report.json",
+            "text": "gh pr diff 41"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/report.json",
+            "text": "\"hot\": false"
+          }
+        ]
+      },
+      {
+        "name": "Another worktree's unpushed edit to a hot file",
+        "inputs": {
+          "work/case.json": "{\"now\":360000000,\"path\":\"db/schema.ts\",\"branch\":\"web-nav\",\"hot\":[\"db/schema.ts\",\"db/migrations/\"],\"prs\":[],\"records\":[{\"branch\":\"api-limits\",\"worktree\":\"/work/trees/api-limits\",\"files\":{\"db/schema.ts\":358800000}},{\"branch\":\"old-one\",\"worktree\":\"/work/trees/old-one\",\"files\":{\"db/schema.ts\":313200000}}]}\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/overlap-warning.mjs --check work/case.json --report out/report.json"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/report.json",
+            "text": "with no pull request yet: api-limits (20 min ago"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/report.json",
+            "text": "Many sessions edit this file"
+          },
+          {
+            "type": "file_not_contains",
+            "path": "out/report.json",
+            "text": "old-one"
+          }
+        ]
+      },
+      {
+        "name": "No warning for this branch's own or bot pull requests",
+        "inputs": {
+          "work/case.json": "{\"now\":360000000,\"path\":\"package.json\",\"branch\":\"web-nav\",\"prs\":[{\"number\":43,\"title\":\"Some change\",\"headRefName\":\"web-nav\",\"author\":\"someone\",\"files\":[\"package.json\"]},{\"number\":44,\"title\":\"Some change\",\"headRefName\":\"dependabot/npm_and_yarn/lib\",\"author\":\"app/dependabot\",\"files\":[\"package.json\"]}],\"records\":[{\"branch\":\"web-nav\",\"worktree\":\"/work/trees/web-nav\",\"files\":{\"package.json\":360000000}}]}\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/overlap-warning.mjs --check work/case.json --report out/report.json"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/report.json",
+            "text": "\"messages\": []"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/report.json",
+            "text": "\"hot\": true"
+          }
+        ]
+      }
+    ]
+  },
+  "env_help": {
+    "OVERLAP_BASE": {
+      "description": "Optional. The name of your default branch when it is not main, such as trunk. Not a secret."
+    }
+  }
+}

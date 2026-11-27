@@ -1,0 +1,14 @@
+[
+  "package.json",
+  "package-lock.json",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+  ".github/workflows/",
+  ".claude/settings.json",
+  "docs/ROADMAP.md",
+  "docs/OWNERSHIP.md",
+  "db/schema.ts",
+  "db/migrations/",
+  "src/web/components/site-header.tsx",
+  "src/api/routes/index.ts"
+]

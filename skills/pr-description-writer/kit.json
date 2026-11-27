@@ -1,0 +1,193 @@
+{
+  "name": "pr-description-writer",
+  "owner": "slashclone",
+  "version": "1.0.0",
+  "type": "skill",
+  "title": "Write a pull request description from your changes",
+  "description": "For developers who would rather ship than write PR descriptions: turn your branch into a clear pull request description reviewers can act on. Reads the diff and commits, groups the changes by area, and spots what reviewers need to know: migrations, new environment variables, dependency changes, removed exports and pages, UI changes that need screenshots, and linked issues. Asks you only for the why and how to test, then writes the title and description. Opens the PR with gh only if you say so.",
+  "category": "coding",
+  "license": "MIT",
+  "compat": [
+    "claude-code"
+  ],
+  "permissions": {
+    "shell": [
+      "node scripts/pr-facts.mjs",
+      "git diff",
+      "git log",
+      "git merge-base",
+      "git rev-parse",
+      "git status",
+      "gh pr create",
+      "gh pr edit"
+    ],
+    "network": [
+      "api.github.com"
+    ],
+    "files": {
+      "read": [
+        "./**"
+      ],
+      "write": [
+        "./out/**"
+      ]
+    }
+  },
+  "tests": {
+    "cases": [
+      {
+        "name": "finds the migration, new env vars, dependency changes, a removed export, UI files, and the linked issue",
+        "inputs": {
+          "pr.diff": "diff --git a/prisma/migrations/20261107120000_invites/migration.sql b/prisma/migrations/20261107120000_invites/migration.sql\nnew file mode 100644\nindex 0000000..a1b2c3d\n--- /dev/null\n+++ b/prisma/migrations/20261107120000_invites/migration.sql\n@@ -0,0 +1,8 @@\n+CREATE TABLE \"Invite\" (\n+  \"id\" TEXT PRIMARY KEY,\n+  \"teamId\" TEXT NOT NULL REFERENCES \"Team\"(\"id\") ON DELETE CASCADE,\n+  \"email\" TEXT NOT NULL,\n+  \"tokenHash\" TEXT NOT NULL UNIQUE,\n+  \"expiresAt\" TIMESTAMP NOT NULL\n+);\n+CREATE INDEX \"Invite_teamId_idx\" ON \"Invite\"(\"teamId\");\ndiff --git a/app/api/invites/route.ts b/app/api/invites/route.ts\nnew file mode 100644\nindex 0000000..b2c3d4e\n--- /dev/null\n+++ b/app/api/invites/route.ts\n@@ -0,0 +1,14 @@\n+import { Resend } from \"resend\";\n+import { requireTeamAdmin } from \"@/lib/teams\";\n+import { createInvite } from \"@/lib/invites\";\n+\n+const resend = new Resend(process.env.RESEND_API_KEY);\n+\n+export async function POST(req: Request) {\n+  const { team } = await requireTeamAdmin(req);\n+  const { email } = await req.json();\n+  const { link } = await createInvite(team.id, email, process.env.INVITE_TOKEN_SECRET!);\n+  await resend.emails.send({ to: email, from: \"team@example.com\", subject: `Join ${team.name}`, text: link });\n+  return Response.json({ ok: true }, { status: 201 });\n+}\n+\ndiff --git a/components/InviteDialog.tsx b/components/InviteDialog.tsx\nnew file mode 100644\nindex 0000000..c3d4e5f\n--- /dev/null\n+++ b/components/InviteDialog.tsx\n@@ -0,0 +1,5 @@\n+export function InviteDialog({ onInvite }: { onInvite: (email: string) => void }) {\n+  return (\n+    <form action={(data) => onInvite(String(data.get(\"email\")))}><input name=\"email\" type=\"email\" required /><button>Send invite</button></form>\n+  );\n+}\ndiff --git a/lib/teams.ts b/lib/teams.ts\nindex d4e5f6a..e5f6a7b 100644\n--- a/lib/teams.ts\n+++ b/lib/teams.ts\n@@ -20,6 +20,6 @@ export async function requireTeamAdmin(req: Request) {\n }\n \n-export function addMember(teamId: string, userId: string) {\n-  return db.member.create({ data: { teamId, userId } });\n+export async function addMemberByInvite(token: string, userId: string) {\n+  const invite = await consumeInvite(token);\n+  return db.member.create({ data: { teamId: invite.teamId, userId } });\n }\ndiff --git a/tests/invites.test.ts b/tests/invites.test.ts\nnew file mode 100644\nindex 0000000..f6a7b8c\n--- /dev/null\n+++ b/tests/invites.test.ts\n@@ -0,0 +1,4 @@\n+import { expect, it } from \"vitest\";\n+it(\"refuses an expired invite\", async () => {\n+  await expect(addMemberByInvite(expiredToken, user.id)).rejects.toThrow(\"expired\");\n+});\ndiff --git a/package.json b/package.json\nindex a7b8c9d..b8c9d0e 100644\n--- a/package.json\n+++ b/package.json\n@@ -12,7 +12,8 @@\n   \"dependencies\": {\n     \"next\": \"16.0.3\",\n     \"react\": \"19.2.0\",\n-    \"zod\": \"4.1.11\"\n+    \"resend\": \"6.1.0\",\n+    \"zod\": \"4.1.12\"\n   },\n   \"devDependencies\": {\ndiff --git a/.env.example b/.env.example\nindex c9d0e1f..d0e1f2a 100644\n--- a/.env.example\n+++ b/.env.example\n@@ -2,2 +2,4 @@\n DATABASE_URL=\n AUTH_SECRET=\n+RESEND_API_KEY=\n+INVITE_TOKEN_SECRET=\n",
+          "pr-log.txt": "feat(teams): invite members by email\n\nAdmins can invite a teammate by email. The link expires after 7 days.\nCloses #42\n--commit--\ntest: cover invite expiry\n--commit--\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/pr-facts.mjs --diff pr.diff --log pr-log.txt --json out/pr-facts.json --md out/pr-description.md"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/pr-facts.json",
+            "schema": {
+              "type": "object",
+              "required": [
+                "stats",
+                "groups",
+                "envVars",
+                "dependencies"
+              ],
+              "properties": {
+                "stats": {
+                  "type": "object",
+                  "properties": {
+                    "files": {
+                      "const": 7
+                    },
+                    "added": {
+                      "const": 38
+                    },
+                    "removed": {
+                      "const": 3
+                    }
+                  }
+                },
+                "envVars": {
+                  "const": [
+                    "INVITE_TOKEN_SECRET",
+                    "RESEND_API_KEY"
+                  ]
+                },
+                "migrations": {
+                  "const": [
+                    "prisma/migrations/20261107120000_invites/migration.sql"
+                  ]
+                },
+                "dependencies": {
+                  "const": [
+                    {
+                      "name": "resend",
+                      "change": "added",
+                      "to": "6.1.0",
+                      "dev": false
+                    },
+                    {
+                      "name": "zod",
+                      "change": "upgraded",
+                      "from": "4.1.11",
+                      "to": "4.1.12",
+                      "dev": false
+                    }
+                  ]
+                },
+                "removedExports": {
+                  "const": [
+                    {
+                      "file": "lib/teams.ts",
+                      "name": "addMember"
+                    }
+                  ]
+                },
+                "ui": {
+                  "const": true
+                },
+                "issues": {
+                  "const": [
+                    "Closes #42"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/pr-description.md",
+            "text": "## Risk and rollout"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/pr-description.md",
+            "text": "Set them in every environment before deploying."
+          },
+          {
+            "type": "file_contains",
+            "path": "out/pr-description.md",
+            "text": "## Screenshots"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/pr-description.md",
+            "text": "Closes #42"
+          }
+        ]
+      },
+      {
+        "name": "flags a deleted page and missing tests, and skips the risk section's empty parts",
+        "inputs": {
+          "pr.diff": "diff --git a/app/old-pricing/page.tsx b/app/old-pricing/page.tsx\ndeleted file mode 100644\nindex 1234567..0000000\n--- a/app/old-pricing/page.tsx\n+++ /dev/null\n@@ -1,3 +0,0 @@\n-export default function OldPricing() {\n-  return <h1>Pricing</h1>;\n-}\ndiff --git a/docs/pricing.md b/docs/pricing.md\nindex 2345678..3456789 100644\n--- a/docs/pricing.md\n+++ b/docs/pricing.md\n@@ -1,1 +1,1 @@\n-Plans start at $10.\n+Plans start at $12.\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/pr-facts.mjs --diff pr.diff --json out/pr-facts.json --md out/pr-description.md"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/pr-facts.json",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "removedRoutes": {
+                  "const": [
+                    "app/old-pricing/page.tsx"
+                  ]
+                },
+                "envVars": {
+                  "const": []
+                },
+                "tests": {
+                  "const": []
+                }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/pr-description.md",
+            "text": "**no test files changed.**"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/pr-description.md",
+            "text": "Add redirects if anyone links to them."
+          },
+          {
+            "type": "file_not_contains",
+            "path": "out/pr-description.md",
+            "text": "New environment variables"
+          }
+        ]
+      }
+    ]
+  }
+}

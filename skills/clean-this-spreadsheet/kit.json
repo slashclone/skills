@@ -1,0 +1,62 @@
+{
+  "name": "clean-this-spreadsheet",
+  "owner": "clone-data",
+  "version": "1.0.0",
+  "type": "skill",
+  "title": "Clean up a messy spreadsheet",
+  "description": "For anyone with a messy Excel or Google Sheets export: fix stray spaces, mixed dates, numbers stored as text, blank rows, and duplicates. You get a cleaned CSV plus a change log of every edit, row by row, from a local script that can also split or merge columns. Your original file is never changed.",
+  "category": "data",
+  "license": "MIT",
+  "compat": ["claude-code"],
+  "permissions": {
+    "shell": ["node scripts/clean-csv.mjs"],
+    "files": {
+      "read": ["./data/**", "./examples/**"],
+      "write": ["./data/**", "./out/**"]
+    }
+  },
+  "tests": {
+    "cases": [
+      {
+        "name": "cleans the shipped catering orders: dates, amounts, blank row, duplicate, capitals",
+        "inputs": {},
+        "checks": [
+          { "type": "command_exits_zero", "command": "node scripts/clean-csv.mjs examples/catering-orders.csv out --key Email --drop-duplicates" },
+          { "type": "file_exists", "path": "out/catering-orders-cleaned.csv" },
+          { "type": "file_contains", "path": "out/catering-orders-cleaned.csv", "text": "1001,Priya Raman,priya.raman@example.com,2026-03-14,Portland,1240.00," },
+          { "type": "file_contains", "path": "out/catering-orders-cleaned.csv", "text": "Salem,-120.00,Refund for late delivery" },
+          { "type": "file_contains", "path": "out/catering-orders-changes.csv", "text": "removed blank row" },
+          { "type": "file_contains", "path": "out/catering-orders-changes.csv", "text": "removed duplicate of row 3" },
+          { "type": "file_contains", "path": "out/catering-orders-changes.csv", "text": "portland,Portland" },
+          {
+            "type": "output_matches_schema",
+            "path": "out/catering-orders-report.json",
+            "schema": {
+              "type": "object",
+              "required": ["rows_in", "rows_out", "columns", "exact_duplicates", "key_duplicates", "assumptions", "changes_total"],
+              "properties": {
+                "rows_in": { "type": "number", "minimum": 9, "maximum": 9 },
+                "rows_out": { "type": "number", "minimum": 7, "maximum": 7 },
+                "exact_duplicates": { "type": "array", "minItems": 1 },
+                "key_duplicates": { "type": "array", "minItems": 1 }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "reads a semicolon file with day-first dates, writes US dates, and splits a name column",
+        "inputs": {
+          "data/staff.csv": "Full name;Start date;Salary\n\"  Ava   Lindqvist \";05.03.2026;\"4.250,00\"\nOmar Haddad;25.03.2026;3.900,50\n"
+        },
+        "checks": [
+          { "type": "command_exits_zero", "command": "node scripts/clean-csv.mjs data/staff.csv out --dates us --split \"Full name\" --into \"First name,Last name\"" },
+          { "type": "file_contains", "path": "out/staff-cleaned.csv", "text": "Full name,First name,Last name,Start date,Salary" },
+          { "type": "file_contains", "path": "out/staff-cleaned.csv", "text": "Ava Lindqvist,Ava,Lindqvist,03/05/2026,4250.00" },
+          { "type": "file_contains", "path": "out/staff-cleaned.csv", "text": "Omar Haddad,Omar,Haddad,03/25/2026,3900.50" },
+          { "type": "file_contains", "path": "out/staff-report.json", "text": "semicolons" }
+        ]
+      }
+    ]
+  }
+}

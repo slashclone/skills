@@ -1,0 +1,77 @@
+{
+  "name": "video-to-blog",
+  "owner": "clone-media",
+  "version": "1.0.0",
+  "type": "skill",
+  "title": "Turn a video into a blog post",
+  "description": "For creators with a tutorial, talk, or YouTube video: turn its transcript into a blog post that reads on its own. A local script strips timestamps and filler, groups the text into sections, and flags every \"as you can see\" to rewrite, then Claude writes the post with steps, a headline, and every number kept exact.",
+  "category": "media",
+  "license": "MIT",
+  "compat": [
+    "claude-code"
+  ],
+  "permissions": {
+    "shell": [
+      "node scripts/transcript-to-draft.mjs"
+    ],
+    "files": {
+      "read": [
+        "./videos/**",
+        "./examples/**"
+      ],
+      "write": [
+        "./videos/**",
+        "./out/**"
+      ]
+    }
+  },
+  "tests": {
+    "cases": [
+      {
+        "name": "turns the shipped YouTube transcript into sections and flags video-only lines",
+        "inputs": {},
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/transcript-to-draft.mjs examples/sink-drain-transcript.txt out/draft.md"
+          },
+          { "type": "file_contains", "path": "out/draft.md", "text": "# DRAFT: Weekend Fixit: unclog a slow bathroom sink without chemicals" },
+          { "type": "file_contains", "path": "out/draft.md", "text": "On most sinks there's a nut on the pipe behind the drain, right here. [rewrite: shown on video]" },
+          { "type": "file_contains", "path": "out/draft.md", "text": "Next, push the drain snake down about 12 inches, twist it, and pull it up slowly. Do this three or four times until it comes up clean." },
+          { "type": "file_not_contains", "path": "out/draft.md", "text": "subscribe" },
+          {
+            "type": "output_matches_schema",
+            "path": "out/draft-report.json",
+            "schema": {
+              "type": "object",
+              "required": ["sections", "visual_refs", "video_ctas_removed", "numbers_to_keep_exact"],
+              "properties": {
+                "sections": { "type": "array", "minItems": 3 },
+                "visual_refs": { "type": "array", "minItems": 3 },
+                "video_ctas_removed": { "type": "array", "minItems": 3 }
+              }
+            }
+          },
+          { "type": "file_contains", "path": "out/draft-report.json", "text": "\"12 inches\"" }
+        ]
+      },
+      {
+        "name": "reads a two-speaker transcript with no timestamps",
+        "inputs": {
+          "videos/compost.txt": "Host: Welcome to my channel. Today I am talking with Ana about composting.\n\nAna: The first thing is balance. You want about 3 parts brown leaves to 1 part food scraps.\n\nAna: As you can see, this pile is steaming. That means it is working.\n\nHost: Do not forget to subscribe.\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/transcript-to-draft.mjs videos/compost.txt out/compost.md"
+          },
+          { "type": "file_contains", "path": "out/compost.md", "text": "**Host:** Today I am talking with Ana about composting." },
+          { "type": "file_contains", "path": "out/compost.md", "text": "As you can see, this pile is steaming. [rewrite: shown on video]" },
+          { "type": "file_not_contains", "path": "out/compost.md", "text": "subscribe" },
+          { "type": "file_contains", "path": "out/draft-report.json", "text": "\"3 parts\"" },
+          { "type": "file_contains", "path": "out/draft-report.json", "text": "\"timestamps\": false" }
+        ]
+      }
+    ]
+  }
+}

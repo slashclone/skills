@@ -1,0 +1,124 @@
+{
+  "name": "explain-anything",
+  "owner": "clone",
+  "version": "1.0.0",
+  "type": "skill",
+  "title": "Explain a document, contract, or bill in plain words",
+  "description": "For anyone handed a contract, lease, bill, or letter: get a plain-words explanation of what it says, what you owe, and what to watch for. A local script lists every amount, date, deadline, fee, auto-renewal, and waiver with its line, so nothing is missed and you can check each point. Not legal advice.",
+  "category": "documents",
+  "license": "MIT",
+  "compat": [
+    "claude-code"
+  ],
+  "permissions": {
+    "shell": [
+      "node scripts/doc-facts.mjs"
+    ],
+    "files": {
+      "read": [
+        "./docs/**",
+        "./examples/**"
+      ],
+      "write": [
+        "./docs/**",
+        "./out/**"
+      ]
+    }
+  },
+  "tests": {
+    "cases": [
+      {
+        "name": "finds money, dates, periods, and risky terms in the shipped gym agreement",
+        "inputs": {},
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/doc-facts.mjs examples/gym-membership.txt out/facts.json"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/facts.json",
+            "schema": {
+              "type": "object",
+              "required": [
+                "money",
+                "dates",
+                "periods",
+                "flagged",
+                "reading"
+              ],
+              "properties": {
+                "flagged": {
+                  "type": "array",
+                  "minItems": 5
+                }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/facts.json",
+            "text": "\"$49.99\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/facts.json",
+            "text": "\"March 1, 2026\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/facts.json",
+            "text": "\"at least 30 days\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/facts.json",
+            "text": "\"auto-renewal\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/facts.json",
+            "text": "\"dispute or arbitration\""
+          }
+        ]
+      },
+      {
+        "name": "reads a pasted bill and flags the late fee and due date",
+        "inputs": {
+          "docs/water-bill.txt": "City Water Utility\nStatement date: 2026-10-28\n\nAmount due: $84.12\nPayment must be received by November 20, 2026.\nA late fee of 1.5% per month applies to any unpaid balance after the due date.\nYou may enroll in autopay online.\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/doc-facts.mjs docs/water-bill.txt out/facts.json"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/facts.json",
+            "text": "\"$84.12\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/facts.json",
+            "text": "\"1.5%\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/facts.json",
+            "text": "\"November 20, 2026\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/facts.json",
+            "text": "\"deadline\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/facts.json",
+            "text": "\"fee or penalty\""
+          }
+        ]
+      }
+    ]
+  }
+}

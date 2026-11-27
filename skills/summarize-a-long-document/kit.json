@@ -1,0 +1,133 @@
+{
+  "name": "summarize-a-long-document",
+  "owner": "clone-documents",
+  "version": "1.0.0",
+  "type": "skill",
+  "title": "Summarize a long report or PDF on one page",
+  "description": "For anyone handed a report, study, or PDF too long to read now: get a one-page summary of the key points and numbers. A local script maps the whole document first (outline, every key number, likely main points) with page and line references, so each point in the summary can be checked against the source.",
+  "category": "documents",
+  "license": "MIT",
+  "compat": [
+    "claude-code"
+  ],
+  "permissions": {
+    "shell": [
+      "node scripts/doc-map.mjs"
+    ],
+    "files": {
+      "read": [
+        "./docs/**",
+        "./examples/**"
+      ],
+      "write": [
+        "./docs/**",
+        "./out/**"
+      ]
+    }
+  },
+  "tests": {
+    "cases": [
+      {
+        "name": "maps the shipped four-page library review with sections, numbers, and page references",
+        "inputs": {},
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/doc-map.mjs examples/library-services-review.txt --out out"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/doc-map.json",
+            "schema": {
+              "type": "object",
+              "required": [
+                "sections",
+                "numbers",
+                "key_sentences",
+                "top_terms"
+              ],
+              "properties": {
+                "pages": {
+                  "const": 4
+                },
+                "sections": {
+                  "type": "array",
+                  "minItems": 11,
+                  "maxItems": 11
+                },
+                "numbers": {
+                  "type": "array",
+                  "minItems": 30
+                },
+                "key_sentences": {
+                  "type": "array",
+                  "minItems": 12,
+                  "maxItems": 12
+                }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/doc-map.md",
+            "text": "| $960,000 | p. 3, line 41 |"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/doc-map.md",
+            "text": "|   2.3 Building condition | p. 3, line 31 |"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/doc-map.md",
+            "text": "- The council should fund the Main heating replacement at $960,000 in the 2027 capital budget. (p. 3, line 41)"
+          }
+        ]
+      },
+      {
+        "name": "reads page breaks from form feeds and finds measured numbers in a pasted report",
+        "inputs": {
+          "docs/water.txt": "Annual Water Quality Report\n\nSummary\n\nThe utility delivered 2.4 billion gallons in 2025. Lead levels at the 90th percentile were 4 ppb, below the action level of 15 ppb.\n\fResults\n\nNitrate averaged 3.1 mg/L. We recommend that households with infants use filtered water during the summer months.\n\fContacts\n\nCall the utility office with questions about this report.\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/doc-map.mjs docs/water.txt --out out --top 3"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/doc-map.json",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "pages": {
+                  "const": 3
+                },
+                "key_sentences": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/doc-map.md",
+            "text": "| 4 ppb | p. 1, line 5 |"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/doc-map.md",
+            "text": "| Contacts | p. 3, line 9 |"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/doc-map.md",
+            "text": "We recommend that households with infants use filtered water during the summer months. (p. 2, line 8)"
+          }
+        ]
+      }
+    ]
+  }
+}

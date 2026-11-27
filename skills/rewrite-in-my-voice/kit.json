@@ -1,0 +1,116 @@
+{
+  "name": "rewrite-in-my-voice",
+  "owner": "clone-writing",
+  "version": "1.0.0",
+  "type": "skill",
+  "title": "Rewrite anything so it sounds like you",
+  "description": "For anyone whose drafts or AI text sound stiff or not like them: give a few things you wrote and get any draft rewritten in your own voice. A local script measures your sentence length, contractions, favorite words, and punctuation habits, then lists exactly where the draft differs. Keeps your facts and meaning.",
+  "category": "writing",
+  "license": "MIT",
+  "compat": [
+    "claude-code"
+  ],
+  "permissions": {
+    "shell": [
+      "node scripts/voice-profile.mjs"
+    ],
+    "files": {
+      "read": [
+        "./docs/**",
+        "./examples/**"
+      ],
+      "write": [
+        "./docs/**",
+        "./out/**"
+      ]
+    }
+  },
+  "tests": {
+    "cases": [
+      {
+        "name": "profiles the shipped samples and finds the formal draft's gaps",
+        "inputs": {},
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/voice-profile.mjs examples/my-writing.txt out/voice.json --draft examples/draft.txt"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/voice.json",
+            "schema": {
+              "type": "object",
+              "required": ["samples", "voice", "draft"],
+              "properties": {
+                "voice": {
+                  "type": "object",
+                  "required": ["avg_sentence_words", "contraction_rate", "favorite_words", "punctuation_per_100_words"],
+                  "properties": {
+                    "favorite_words": { "type": "array", "minItems": 5 }
+                  }
+                },
+                "draft": {
+                  "type": "object",
+                  "required": ["gaps", "profile"],
+                  "properties": {
+                    "gaps": { "type": "array", "minItems": 3 }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/voice.json",
+            "text": "Too formal"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/voice.json",
+            "text": "Sentences run long"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/voice.json",
+            "text": "\"honestly\""
+          }
+        ]
+      },
+      {
+        "name": "reads a folder of samples with no draft",
+        "inputs": {
+          "docs/samples/text-to-sis.txt": "Can't make Sunday, sorry! Work thing. Rain check? I'll bring the pie next time, promise.",
+          "docs/samples/note-to-coach.md": "Hi Coach, Ben can't make practice Tuesday. He's got a dentist thing. He'll be there Thursday though, promise. Thanks!",
+          "docs/samples/notes.txt": "ignore this one"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/voice-profile.mjs docs/samples out/voice.json"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/voice.json",
+            "schema": {
+              "type": "object",
+              "required": ["samples", "voice"],
+              "properties": {
+                "samples": { "type": "array", "minItems": 3 }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/voice.json",
+            "text": "\"can't\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/voice.json",
+            "text": "\"promise\""
+          }
+        ]
+      }
+    ]
+  }
+}

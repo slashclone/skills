@@ -1,0 +1,128 @@
+{
+  "name": "contract-for-humans",
+  "owner": "clone-documents",
+  "version": "1.0.0",
+  "type": "skill",
+  "title": "Understand a lease, job offer, or terms before you sign",
+  "description": "For renters, job seekers, and anyone asked to agree: learn what a lease, offer letter, or terms of service commits you to and what you can negotiate. A local script checks it against a clause checklist for that contract type, flags risky wording and missing clauses by line, and Claude drafts the questions to ask. Not legal advice.",
+  "category": "documents",
+  "license": "MIT",
+  "compat": [
+    "claude-code"
+  ],
+  "permissions": {
+    "shell": [
+      "node scripts/contract-check.mjs"
+    ],
+    "files": {
+      "read": [
+        "./docs/**",
+        "./examples/**"
+      ],
+      "write": [
+        "./docs/**",
+        "./out/**"
+      ]
+    }
+  },
+  "tests": {
+    "cases": [
+      {
+        "name": "checks the shipped lease and flags renewal, entry, repairs, and fees",
+        "inputs": {},
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/contract-check.mjs examples/apartment-lease.txt --out out"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/contract-check.json",
+            "schema": {
+              "type": "object",
+              "required": [
+                "type",
+                "found",
+                "missing",
+                "watch"
+              ],
+              "properties": {
+                "type": {
+                  "const": "lease"
+                },
+                "found_count": {
+                  "const": 11
+                },
+                "missing_count": {
+                  "const": 1
+                },
+                "watch": {
+                  "type": "array",
+                  "minItems": 8
+                }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/contract-check.md",
+            "text": "**Landlord entry** (line 21): the landlord can come in without notice."
+          },
+          {
+            "type": "file_contains",
+            "path": "out/contract-check.md",
+            "text": "**Renters insurance**"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/contract-check.json",
+            "text": "\"$2,775\""
+          }
+        ]
+      },
+      {
+        "name": "recognizes a job offer and flags the non-compete and bonus repayment",
+        "inputs": {
+          "docs/offer.txt": "Dear Priya,\n\nWe are pleased to offer you the position of Senior Analyst at Northwind Logistics, reporting to the Director of Operations.\n\nYour annual base salary will be $92,000, paid every two weeks. You are eligible for a discretionary bonus of up to 10% of salary.\n\nYou will receive a signing bonus of $5,000. If you leave within 12 months, you agree to repay the full signing bonus.\n\nYour employment is at-will. Benefits include medical and dental coverage starting on your first day.\n\nFor 18 months after your employment ends, you agree not to compete with Northwind in any logistics business in the United States.\n\nThis offer expires on May 15, 2026. Please countersign to accept.\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/contract-check.mjs docs/offer.txt --out out"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/contract-check.json",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "job-offer"
+                },
+                "watch": {
+                  "type": "array",
+                  "minItems": 3
+                }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/contract-check.md",
+            "text": "**Non-compete**"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/contract-check.md",
+            "text": "you may owe money back if you leave"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/contract-check.md",
+            "text": "**Equity and vesting**"
+          }
+        ]
+      }
+    ]
+  }
+}

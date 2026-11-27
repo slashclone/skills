@@ -1,0 +1,7 @@
+feat(teams): invite members by email
+
+Admins can invite a teammate by email. The link expires after 7 days.
+Closes #42
+--commit--
+test: cover invite expiry
+--commit--

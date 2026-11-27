@@ -1,0 +1,122 @@
+{
+  "name": "prd-writer",
+  "owner": "clone-product",
+  "version": "1.0.0",
+  "type": "skill",
+  "title": "Write a PRD from your idea and notes",
+  "description": "For product managers who need a PRD fast: turn an idea, chat notes, and tickets into a product requirements doc with problem, users, goals, non-goals, requirements, success metrics, and open questions. A local script then checks the draft for missing sections, vague words, metrics without targets, and requirements without acceptance criteria.",
+  "category": "documents",
+  "license": "MIT",
+  "compat": [
+    "claude-code"
+  ],
+  "permissions": {
+    "shell": [
+      "node scripts/prd-check.mjs"
+    ],
+    "files": {
+      "read": [
+        "./docs/**",
+        "./examples/**"
+      ],
+      "write": [
+        "./docs/**",
+        "./out/**"
+      ]
+    }
+  },
+  "tests": {
+    "cases": [
+      {
+        "name": "the shipped example PRD passes with every section and criterion present",
+        "inputs": {},
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/prd-check.mjs examples/shared-lists-prd.md out/prd-check.json"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/prd-check.json",
+            "schema": {
+              "type": "object",
+              "required": [
+                "score",
+                "verdict",
+                "missing_sections",
+                "requirements_without_acceptance",
+                "vague_words"
+              ],
+              "properties": {
+                "score": {
+                  "type": "number",
+                  "minimum": 90
+                },
+                "missing_sections": {
+                  "type": "array",
+                  "maxItems": 0
+                },
+                "requirements_without_acceptance": {
+                  "type": "array",
+                  "maxItems": 0
+                }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/prd-check.json",
+            "text": "\"requirements_total\": 6"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/prd-check.json",
+            "text": "\"verdict\": \"ready for review\""
+          }
+        ]
+      },
+      {
+        "name": "flags missing sections, vague words, a TBD, and a requirement without acceptance criteria",
+        "inputs": {
+          "docs/saved-searches.md": "# Saved searches\n\n## Problem\nUsers want to save searches. It should be fast and intuitive.\n\n## Goals\nTBD\n\n## Requirements\n- Users can save a search\n- Saved searches load quickly\n  - Acceptance: Given a saved search, when I open it, then results show in under 2 seconds\n\n## Success metrics\n- More engagement\n- Saved search use is up 10% by Q2\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/prd-check.mjs docs/saved-searches.md out/prd-check.json"
+          },
+          {
+            "type": "file_contains",
+            "path": "out/prd-check.json",
+            "text": "\"Non-goals\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/prd-check.json",
+            "text": "\"Open questions\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/prd-check.json",
+            "text": "\"text\": \"Users can save a search\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/prd-check.json",
+            "text": "\"word\": \"intuitive\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/prd-check.json",
+            "text": "\"text\": \"- More engagement\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/prd-check.json",
+            "text": "\"verdict\": \"not ready\""
+          }
+        ]
+      }
+    ]
+  }
+}

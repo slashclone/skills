@@ -1,0 +1,90 @@
+diff --git a/prisma/migrations/20261107120000_invites/migration.sql b/prisma/migrations/20261107120000_invites/migration.sql
+new file mode 100644
+index 0000000..a1b2c3d
+--- /dev/null
++++ b/prisma/migrations/20261107120000_invites/migration.sql
+@@ -0,0 +1,8 @@
++CREATE TABLE "Invite" (
++  "id" TEXT PRIMARY KEY,
++  "teamId" TEXT NOT NULL REFERENCES "Team"("id") ON DELETE CASCADE,
++  "email" TEXT NOT NULL,
++  "tokenHash" TEXT NOT NULL UNIQUE,
++  "expiresAt" TIMESTAMP NOT NULL
++);
++CREATE INDEX "Invite_teamId_idx" ON "Invite"("teamId");
+diff --git a/app/api/invites/route.ts b/app/api/invites/route.ts
+new file mode 100644
+index 0000000..b2c3d4e
+--- /dev/null
++++ b/app/api/invites/route.ts
+@@ -0,0 +1,14 @@
++import { Resend } from "resend";
++import { requireTeamAdmin } from "@/lib/teams";
++import { createInvite } from "@/lib/invites";
++
++const resend = new Resend(process.env.RESEND_API_KEY);
++
++export async function POST(req: Request) {
++  const { team } = await requireTeamAdmin(req);
++  const { email } = await req.json();
++  const { link } = await createInvite(team.id, email, process.env.INVITE_TOKEN_SECRET!);
++  await resend.emails.send({ to: email, from: "team@example.com", subject: `Join ${team.name}`, text: link });
++  return Response.json({ ok: true }, { status: 201 });
++}
++
+diff --git a/components/InviteDialog.tsx b/components/InviteDialog.tsx
+new file mode 100644
+index 0000000..c3d4e5f
+--- /dev/null
++++ b/components/InviteDialog.tsx
+@@ -0,0 +1,5 @@
++export function InviteDialog({ onInvite }: { onInvite: (email: string) => void }) {
++  return (
++    <form action={(data) => onInvite(String(data.get("email")))}><input name="email" type="email" required /><button>Send invite</button></form>
++  );
++}
+diff --git a/lib/teams.ts b/lib/teams.ts
+index d4e5f6a..e5f6a7b 100644
+--- a/lib/teams.ts
++++ b/lib/teams.ts
+@@ -20,6 +20,6 @@ export async function requireTeamAdmin(req: Request) {
+ }
+ 
+-export function addMember(teamId: string, userId: string) {
+-  return db.member.create({ data: { teamId, userId } });
++export async function addMemberByInvite(token: string, userId: string) {
++  const invite = await consumeInvite(token);
++  return db.member.create({ data: { teamId: invite.teamId, userId } });
+ }
+diff --git a/tests/invites.test.ts b/tests/invites.test.ts
+new file mode 100644
+index 0000000..f6a7b8c
+--- /dev/null
++++ b/tests/invites.test.ts
+@@ -0,0 +1,4 @@
++import { expect, it } from "vitest";
++it("refuses an expired invite", async () => {
++  await expect(addMemberByInvite(expiredToken, user.id)).rejects.toThrow("expired");
++});
+diff --git a/package.json b/package.json
+index a7b8c9d..b8c9d0e 100644
+--- a/package.json
++++ b/package.json
+@@ -12,7 +12,8 @@
+   "dependencies": {
+     "next": "16.0.3",
+     "react": "19.2.0",
+-    "zod": "4.1.11"
++    "resend": "6.1.0",
++    "zod": "4.1.12"
+   },
+   "devDependencies": {
+diff --git a/.env.example b/.env.example
+index c9d0e1f..d0e1f2a 100644
+--- a/.env.example
++++ b/.env.example
+@@ -2,2 +2,4 @@
+ DATABASE_URL=
+ AUTH_SECRET=
++RESEND_API_KEY=
++INVITE_TOKEN_SECRET=

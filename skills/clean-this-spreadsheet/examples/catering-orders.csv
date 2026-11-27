@@ -1,0 +1,11 @@
+﻿Order ID, Customer name ,Email,Order date,City,Amount,Notes
+1001,  Priya   Raman ,priya.raman@example.com,3/14/2026,Portland,"$1,240.00",
+1002,Marcus Bell,marcus.bell@example.com,2026-03-15,portland,$385.50,"Needs gluten free, 4 guests"
+1003,Hannah  Okafor,hannah.okafor@example.com,"March 16, 2026",Salem,"(120.00)",Refund for late delivery
+,,,,,,
+1004,Diego Alvarez,diego.alvarez@example.com,03/18/2026,Eugene,"2,050",
+1002,Marcus Bell,marcus.bell@example.com,2026-03-15,portland,$385.50,"Needs gluten free, 4 guests"
+1005,Lena Fischer,LENA.FISCHER@example.com,3/20/26,Portland ,$97.25,"Call first
+side door"
+1006,Sam Whitfield,sam.whitfield@example.com,21 Mar 2026,Bend,TBD,
+1007,Priya Raman,priya.raman@example.com,3/22/2026,Portland,$410,Repeat customer

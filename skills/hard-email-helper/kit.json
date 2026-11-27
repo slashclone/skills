@@ -1,0 +1,98 @@
+{
+  "name": "hard-email-helper",
+  "owner": "clone-writing",
+  "version": "1.0.0",
+  "type": "skill",
+  "title": "Write a difficult email that is clear and kind",
+  "description": "For anyone dreading an email: saying no, asking for money you are owed, making a complaint, apologizing, or pushing back on your boss. You get a calm, direct draft, and a local script checks it for a clear ask, hedges, heated words, passive-aggressive phrases, and what that kind of email needs. Drafts only; you send it.",
+  "category": "writing",
+  "license": "MIT",
+  "compat": [
+    "claude-code"
+  ],
+  "permissions": {
+    "shell": [
+      "node scripts/email-check.mjs"
+    ],
+    "files": {
+      "read": [
+        "./docs/**",
+        "./examples/**"
+      ],
+      "write": [
+        "./docs/**",
+        "./out/**"
+      ]
+    }
+  },
+  "tests": {
+    "cases": [
+      {
+        "name": "flags the hedges, heat, and missing amount in the shipped money draft",
+        "inputs": {},
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/email-check.mjs examples/owed-money-draft.txt out/check.json --type money"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/check.json",
+            "schema": {
+              "type": "object",
+              "required": ["type", "words", "checklist", "missing", "findings", "ready"],
+              "properties": {
+                "findings": { "type": "array", "minItems": 8 },
+                "missing": { "type": "array", "minItems": 3 },
+                "ready": { "const": false }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/check.json",
+            "text": "\"states the exact amount\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/check.json",
+            "text": "\"as I said\""
+          },
+          {
+            "type": "file_contains",
+            "path": "out/check.json",
+            "text": "\"shouting\""
+          }
+        ]
+      },
+      {
+        "name": "passes a calm apology that owns the mistake",
+        "inputs": {
+          "docs/apology.txt": "Subject: I missed your recital\n\nHi Leah,\n\nI'm sorry I missed your recital on Saturday. I forgot to check the calendar, and that's on me. I know you practiced for months.\n\nI've already booked us a lesson-free afternoon next Sunday so you can play the whole program for me. Would 2pm work?\n\nLove,\nDad\n"
+        },
+        "checks": [
+          {
+            "type": "command_exits_zero",
+            "command": "node scripts/email-check.mjs docs/apology.txt out/check.json --type apology"
+          },
+          {
+            "type": "output_matches_schema",
+            "path": "out/check.json",
+            "schema": {
+              "type": "object",
+              "required": ["missing", "ready"],
+              "properties": {
+                "ready": { "const": true }
+              }
+            }
+          },
+          {
+            "type": "file_contains",
+            "path": "out/check.json",
+            "text": "\"owns it (I, not \\\"mistakes were made\\\")\""
+          }
+        ]
+      }
+    ]
+  }
+}
